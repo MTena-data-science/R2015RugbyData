@@ -1,0 +1,434 @@
+---
+title: "Lab 3B"
+output:
+  html_document:
+    df_print: paged
+---
+
+/40
+
++2 completion (turned in on time, turned in Rmd and Html…)
+
+You will want to load `ggplot2` and `dplyr` to manipulate and visualize the data.
+
+```{r}
+library(ggplot2)
+library(dplyr)
+library(plotly)
+library(tidyverse)
+library(lme4)  
+library(nlme)
+
+```
+
+### Requirements:  
+
+- For the following questions, answer using `dplyr` and `ggplot2` and `plotly`.
+
+- Include both a knitted html output and the Rmarkdown file for your submission to Canvas.
+
+
+### Data
+
+The lab's questions will include data from the Rugby 2015 World Cup.
+
+```{r}
+rugby_data = read.csv("C:/Users/melis/OneDrive/Documents/Dat301/ggplot lab 2 rugby/rubgyworldcup2015.csv")
+```
+
+
+
+### Quesiton 1
+
+Remove all NA values in the `rugby_data` dataset.  Create a third categorical variable that categorizes the team country by continent:
+
+- Americas: Canada, USA, Argentina, Uruguay
+- Europe: England, France, Ireland, Italy, Romania, Scotland, Wales
+- Asia: Georgia, Japan, 
+- Oceania: Australia, Fiji, New Zealand, Samoa, Tonga
+- Africa: Namibia, South Africa
+
+Use this variable as the x-axis label.  Using `ggplot2`, create faceted bar graphs.  On the left bar graph plot the average height per team per continent and on the right bar graph plot the average weight per team per continent.  Colorize based on team.  Give your graphs titles, label x- and y-axes, and label the bar based on its value.  After your graph, include a write-up describing any conclusions based on the visualization.
+
++1 Continent Created
++1 Side-by-side graphs showing avg height and avg weight
++1 Avg height/weight correct
++1 Graph shows bars per team per continent
++1 Colorization based on team
++2 Formatting includes title, x- and y-labels and labels on bars
+
+
++1 commentary: Bases on the visualization, I observed that continent of Europe has the tallest at 189 cm and the heaviest continent is Oceania at 106 kg. Height compare
+to other continents Oceania and Americas have the smallest avg height value at 182 cm and same continents for lowest weight.
+
+```{r}
+# remove NA values
+rugby_clean <- rugby_data %>% 
+  filter(!is.na(height_cm) & !is.na(weight_kg))
+# create a new col called continent, mutate()= create a new one or mod
+#case_when()= like if else statements
+  rugby_clean <- rugby_clean %>%
+    mutate(continent = case_when(
+      
+     team %in% c("Canada", "USA", "Argentina", "Uruguay")~ "Americas",
+      #If country is Canada then label result "americas", %in% means is one of these
+      
+      team %in% c("England", "France", "Ireland", "Italy", "Romania", "Scotland", "Wales") ~ "Europe",
+      team %in% c("Georgia", "Japan") ~ "Asia",
+      team %in% c("Australia", "Fiji", "New Zealand", "Samoa", "Tonga")~ "Oceania",
+      team %in% c(" Namibia", "South Africa") ~ "Africa",
+      
+      TRUE ~ "Other"
+      # true= catch everythign else final else statement
+    ))
+  
+  #step 3, group by= split data into groups
+  # summarise = cal summary stats for each grou
+  
+  rugby_summary <- rugby_clean %>%
+    group_by(continent, team) %>%
+    #logic: crate groups group by continen first then by country withing 
+    summarise(
+      avg_height = mean(height_cm, na.rm= TRUE),
+      avg_weight = mean(weight_kg, na.rm = TRUE),
+      .groups = "drop"
+    ) 
+  # ggplot facet work better with long data , reformat 
+  rugby_long <- rugby_summary %>%
+    pivot_longer(
+      cols = c(avg_height, avg_weight),
+      
+      names_to ="measure_type",
+      values_to = "average"
+    )
+  #step 5 bar graph with ggplot2, cake layer start w data then add 
+  ggplot(rugby_long, aes(x=continent, y= average, fill= team)) +
+    geom_col(position = "dodge")+
+    #geomcol()= make bar chart
+    #position = dogge means bars sit next to each other instead stacked
+    
+    #geom text = adds text labls 
+    #vjust = put the label above the bar
+    
+    facet_wrap(~measure_type, scales = "free_y") +
+    #facet_wrap()= create mini graphs, one for weight\height
+    #~ means split by variable
+    #scales=free y means each graph own y axis
+    
+    labs(
+      title= "Average Height and Weight of Rugby Teams",
+      x="Continent",
+      y= "Average Value",
+      fill="Country"
+    ) +
+    theme_minimal()+
+    theme(
+      axis.text.x =element_blank()
+    )
+
+
+```
+
+
+
+### Question 2
+
+Using `polt_ly`, create side-by-side box plot that shows the distribution of age based on position.  Colorize the plot based on the continent.  Add title, x- and y-axis labels, and a key.  Include a write up afterwards of anything interesting you noticed in the data visualization.
+
++2 plotly side-by-side boxplot created
++1 Position on x-axis age on y-axis
++1 Colorized based on continent
++2 Formatting includes title, x- and y-labels and key
+
+
++1 commentary: Based on the boxplot visualization , I observed that position Hooker has the oldest players median of 31 and Utility Foward has the youngest at 22.5
+
+```{r}
+rugby_clean <- rugby_data %>% 
+  filter(!is.na(age) & !is.na(position))%>%
+  
+ mutate(continent = case_when(
+      
+     team %in% c("Canada", "USA", "Argentina", "Uruguay")~ "Americas",
+      #If country is Canada then label result "americas", %in% means is one of these
+      
+      team %in% c("England", "France", "Ireland", "Italy", "Romania", "Scotland", "Wales") ~ "Europe",
+      team %in% c("Georgia", "Japan") ~ "Asia",
+      team %in% c("Australia", "Fiji", "New Zealand", "Samoa", "Tonga")~ "Oceania",
+      team %in% c(" Namibia", "South Africa") ~ "Africa",
+      
+      TRUE ~ "Other"
+ ))
+#2  create side-by-side box plot 
+plot_ly(
+  data = rugby_clean,
+  x = ~position,
+  y=~age,
+  color = ~continent,
+  type = "box"
+
+) %>%
+  #step 3 formatting 
+  layout(
+    title = "Rugby Player Ages by Position",
+    xaxis = list(title = "Player Position"),
+    yaxis = list(title = "Age"),
+    legend = list(title = list(text = "Continent")),
+    boxmode = "group"
+  )
+```
+
+
+
+### Question 3
+
+Consider the `height_cm` (x) and `weight_kg` (y) variables from `rugby_df`.  First, plot x and y using a scatterplot where color is based on continent.  The plot should be rendered using `plot_ly` and should show `height_cm`, `weight_kg`, `continent`, and `name` of each observation upon hover.  The x- and y-axes should be labeled and the plot should have a title.  Add the regression equation line for each of the 5 continents.
+
+Hint: To add the regression equation to your plotly plot, add a column to the data that reports the fitted estimate of `weight_kg` given the regression equation.  Then add the lines mapping x to y-hat using `add_trace()` function.
+
+Then, calculate the least squares regression equations that models the relationship between x and y based on continent (hint: there should be 5 sets of slops and y-intercepts).  The analysis should display p-values for each calculated slope in a dataframe that is clearly labeled.  After the graph and analysis, include a write-up discussing whether you believe the data can be sufficiently modeled using a linear regression equation.  You may include other analysis tools such as the coefficient of determination or the correlation coefficient.
+
+Hint: Use `lmList` from `lme4` package to find the equations simultaneously based on continent.
+
++1 Plotly scatterplot created
++1 height_cm and weight_cm on x- and y- axis
++1 Colorized based on continent
++1 Hover shows height_cm, weight_kg, continent, and name
++1 Least squares regression equations calculated
++1 Least squares regression equations labeled on graph
++1 P-values for least squares regression equations calculated
+
+
+
++1 Commentary:The regression analysis confirms that all continents show significant relationships (p < 0.05). While a visual assessment shows most points clustering around the regression lines, I observed several outliers far above the line for Oceania and Europe. This matches my previous analysis that these groups were, on average, the tallest and heaviest.
+
+```{r}
+rugby_clean <- rugby_data %>%
+  filter(
+           !is.na(height_cm) & 
+           !is.na(weight_kg) & 
+           !is.na(age) & 
+           !is.na(name) & 
+           !is.na(team) &
+           !is.na(position)
+           ) %>%
+  mutate(continent = case_when(
+    team %in% c("Canada", "USA", "Argentina", "Uruguay") ~ "Americas",
+    team %in% c("England", "France", "Ireland", "Italy", 
+                   "Romania", "Scotland", "Wales") ~ "Europe",
+    team %in% c("Georgia", "Japan") ~ "Asia",
+    team %in% c("Australia", "Fiji", "New Zealand", "Samoa", "Tonga") ~ "Oceania",
+    team %in% c("Namibia", "South Africa") ~ "Africa",
+    TRUE ~ "Other"
+  ))%>%
+  filter(continent != "Other")
+
+#step 2 regression for 5 continents
+regression_models <- lmList(weight_kg ~ height_cm | continent, data = rugby_clean)
+ summary(regression_models)
+  
+ coefficients_df <- coef(regression_models)
+ print(coefficients_df)
+ p_values <- data.frame(
+  continent = names(regression_models),
+  slope = coefficients_df$height_cm,
+  intercept = coefficients_df$`(Intercept)`,
+  p_value = sapply(regression_models, function(model) {
+    summary(model)$coefficients[2, 4]  
+    # [2, 4] means: row 2 (slope), column 4 (p-value)
+  })
+)
+
+print(p_values)
+  
+  #step 5 predicted values
+  
+  rugby_clean <- rugby_clean %>%
+  group_by(continent)%>%
+  mutate(
+  predicted_weight = predict(
+  lm(weight_kg ~ height_cm, data= pick(everything()))
+  )
+  ) %>%
+    ungroup()
+
+  #step 6 scatterplot w reggression lines
+  plot_ly(
+  data = rugby_clean,
+  x = ~height_cm,
+  y = ~weight_kg,
+  color = ~continent,
+  type = "scatter",
+  mode = "markers",
+  
+  #hover information
+  text = ~paste0(
+  "Height: ", height_cm, " cm\n",
+  "Weight: ", weight_kg, " kg\n",
+  "Continent: ", continent
+  ),
+  hoverinfo = "text"
+  
+) %>%
+    
+    #step 7 add regression lines using add_trace()
+    
+    add_trace(
+      data = rugby_clean,
+      x = ~ height_cm,
+      y = ~predicted_weight,
+      color = ~ continent,
+      type = "scatter",
+      mode = "lines",
+      
+      line = list(width = 2),
+      name = "Regression Line",
+      hoverinfo = "skip",
+      showlegend = FALSE
+    ) %>%
+    
+    #step 8 formating
+   
+    layout(
+      title = "Height and Weight Relationship",
+      xaxis = list(title = "Height (cm) "),
+      yaxis = list(title = "Weight (kg) "),
+      legend = list(title= list(text = "continent"))
+    )
+    
+  #step 9
+  stats_summary <- rugby_clean %>%
+  group_by(continent) %>%
+  summarise(
+    slope = coef(lm(weight_kg ~ height_cm))[2],
+    intercept = coef(lm(weight_kg ~ height_cm))[1],
+    r_squared = summary(lm(weight_kg ~ height_cm))$r.squared,
+    correlation = cor(height_cm, weight_kg),
+    .groups = "drop"
+  )
+
+# Merge with p-values
+final_stats <- stats_summary %>%
+  left_join(p_values %>% select(continent, p_value), by = "continent")
+
+print(final_stats)
+  
+  
+  
+  
+  
+```
+
+
+
+### Question 4
+
+Create a new variable in `rugby_df` called `n` that calculates the count of the number of players per debut year per continent.  Using a line plot, visualize this new varaible.  Your graph should have 5 lines, colorized by continent, formatted with x- and y-axis labels and a title.  Include a discussion on how the new variable was created and anything you observe in the visualization.
+
++1 n created
++2 Multi Lineplot created
++1 Year on x-axis and Count on y-axis
++1 Colorized based on continent
++1 Formatted with x- and y-axis labels and a title
+
+
++1 Commentary:The average group size debut that happen was 1.7 players.The max listed is 9 players.
+
+```{r}
+#1 count how many players debuted 
+rugby_counts<- rugby_clean %>%
+  #group by debut, continent
+  group_by(debut,continent)%>%
+  
+  #count the number of players
+  summarise(
+    n = n(),
+    .groups = "drop" 
+    )
+print(rugby_counts)
+
+#step 2 creating line plot w ggplot2 .geom_line, use + to connct not %>%, not the #last line . ,= here is another arg coming, except last one
+
+ggplot(rugby_counts, aes(x=debut, y= n,color=continent,group = continent))+
+  geom_line(linewidth=1.2)+
+  geom_point(size = 2) +
+
+  #labs adds labels to plot
+  labs(
+    title ="Debut Year Per Continent",
+    x = "Debut Year",
+    y = "Count",
+    color = "Continent"
+  ) +
+  theme_minimal()+
+  
+  theme(
+    legend.position = "right",
+    # put legend on the right
+    plot.title =  element_text(hjust= 0.5),
+    axis.text.x =element_blank()
+   
+    #center title
+  )
+    
+  
+  
+
+
+```
+
+
+
+### Question 5
+
+Create a final visualization of `rugby_df`.  Requirements:
+
+- Graph should include at least 3 variables, one of which is created using `dplyr`
+- Graph should either be created using `ggplot2` package and then run through `ggplotly` or should be created using `plotly` package, so that the end result is interactive.
+- Graph should be formatted with x- and y-axis labels, a title, and colorization based on one variable
+
+Following your graph, create a write-up on which variables you chose and why, and any conclusions that you have come to based on your analysis.
+
++2 3 variables displayed
++2 Rendered with ggplot + ggplotly or plotly
++1 Formatted with x- and y-axis labels and a title
++2 Graph is appropriate for data
+
+
++1 Commentary:To analyze the overall experience level of the 2015 World Cup, I focused on the approx_age_debuted and years_since_debut variables. The typical player debuted at age 22 and had 4.3 years of experience. However, the data also included notable outliers, such as a player who debuted at 34 and a 17-year veteran. Both of these outliers were from Europe, where the sport is most popular.
+
+```{r}
+rugby_analysis <- rugby_clean %>%
+  filter(!is.na(approx_age_debuted) & !is.na(years_since_debut))%>%
+  mutate(name = iconv(name, "latin1","ASCII", sub= ""))
+#error code fix ^
+  
+ p <- ggplot(rugby_analysis,aes(
+   x = approx_age_debuted,
+   y = years_since_debut,
+   color=continent,
+   text = paste0(
+     "Name", name,"\n",
+     "Debut Age:", approx_age_debuted,"\n",
+     "Years Active:", years_since_debut,"\n",
+     "Continent:", continent
+   )
+ ))+
+  geom_point(size=3,alpha = 0.6) +
+  
+  labs(
+    title = "Debut Age and Career Length by Teams",
+    x= "Age at Debut",
+    y = "Years Since Debut",
+    color = "Continent"
+    )+
+    theme_minimal() +
+  theme(
+    plot.title = element_text(hjust = 0.5, size = 14),
+    legend.position = "right"
+  )
+  ggplotly(p, tooltip =  "text")
+     
+
+
+```
